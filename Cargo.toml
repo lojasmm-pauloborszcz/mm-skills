@@ -1,0 +1,31 @@
+[package]
+name = "mm-skills"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "Instala e atualiza as skills das Lojas MM nas ferramentas de codificação"
+repository = "https://github.com/lojasmm-pauloborszcz/mm-skills"
+publish = false
+
+[dependencies]
+directories = "6.0.0"
+flate2 = "1.2.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11.3"
+tar = "0.4.47"
+tempfile = "3.27.0"
+thiserror = "2.0.27"
+toml = "1.2.3"
+# platform-verifier usa os certificados do sistema, necessários em redes corporativas.
+ureq = { version = "3.6.1", features = ["platform-verifier"] }
+which = "8.0.7"
+
+[dev-dependencies]
+anyhow = "1.0.105"
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+unwrap_used = "warn"
