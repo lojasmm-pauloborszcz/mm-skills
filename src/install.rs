@@ -11,7 +11,7 @@ use std::fs::{self, File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::agents::{Destination, Scope};
+use crate::agents::Destination;
 use crate::catalog::{Catalog, MissingDependency, SkillName, System};
 use crate::state::{Installation, State, StateError};
 use crate::status::{LegacyCopy, Location, OnDisk, Status, Survey};
