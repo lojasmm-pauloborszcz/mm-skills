@@ -8,6 +8,7 @@ use mm_skills::app::{self, AppError, Environment};
 use mm_skills::catalog::Source;
 use mm_skills::paths::Paths;
 use mm_skills::tui::{Screen, Ui, UiError};
+use mm_skills::update::Updater;
 
 fn main() -> ExitCode {
     match run() {
@@ -41,13 +42,20 @@ fn run() -> anyhow::Result<bool> {
         path: env::var_os("PATH"),
         windows_users: env::var_os("WSL_DISTRO_NAME").map(|_| PathBuf::from("/mnt/c/Users")),
     };
+    let updater = Updater::start();
     let mut screen = Screen::new();
     let fetch = || source.fetch().map_err(|e| e.to_string());
-    match app::run(&mut screen, &environment, &source.to_string(), &fetch) {
+    let result = match app::run(&mut screen, &environment, &source.to_string(), &fetch) {
         Err(AppError::Ui(UiError::Cancelled)) => {
             screen.outro("Cancelado. Nada foi alterado")?;
             Ok(true)
         }
-        result => Ok(result?),
+        result => result.map_err(Into::into),
+    };
+    drop(screen);
+    // Só depois do uso, para que uma falha aqui nunca atrapalhe.
+    if let Some(version) = updater.finish() {
+        println!("mm-skills atualizado para a versão {version}, que vale na próxima vez.\n");
     }
+    result
 }

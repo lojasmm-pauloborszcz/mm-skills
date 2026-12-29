@@ -2,14 +2,12 @@
 
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
-use std::time::Duration;
 use std::{fmt, fs, io};
 
 use serde::Deserialize;
-use ureq::Agent;
-use ureq::tls::{RootCerts, TlsConfig};
 
 use super::{ArchiveError, Catalog};
+use crate::http;
 
 const DOWNLOAD_LIMIT: u64 = 16 * 1024 * 1024;
 
@@ -120,18 +118,7 @@ impl Source {
     /// Baixa e lê o branch `main`. Não usa a API do GitHub, que limita acessos sem login.
     pub fn fetch(&self) -> Result<Catalog, DownloadError> {
         let url = format!("https://codeload.github.com/{self}/tar.gz/refs/heads/main");
-        let agent: Agent = Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(30)))
-            .https_only(true)
-            .user_agent(concat!("mm-skills/", env!("CARGO_PKG_VERSION")))
-            .tls_config(
-                TlsConfig::builder()
-                    .root_certs(RootCerts::PlatformVerifier)
-                    .build(),
-            )
-            .build()
-            .into();
-        let mut response = agent.get(&url).call().map_err(|e| match e {
+        let mut response = http::agent().get(&url).call().map_err(|e| match e {
             ureq::Error::StatusCode(404) => DownloadError::NotFound(self.clone()),
             e => DownloadError::Http(e),
         })?;
