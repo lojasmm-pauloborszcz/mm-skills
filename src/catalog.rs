@@ -4,7 +4,7 @@ mod archive;
 mod manifest;
 mod source;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::str::FromStr;
 
@@ -98,6 +98,53 @@ pub struct Problem {
     /// Nome da pasta no catálogo.
     pub folder: String,
     pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("a skill {skill} depende de {dependency}, que não está no catálogo")]
+pub struct MissingDependency {
+    pub skill: SkillName,
+    pub dependency: SkillName,
+}
+
+impl Catalog {
+    /// As skills pedidas e tudo de que dependem, sem repetir, com as dependências antes.
+    pub fn with_dependencies<'a>(
+        &self,
+        skills: impl IntoIterator<Item = &'a SkillName>,
+    ) -> Result<Vec<SkillName>, MissingDependency> {
+        let mut visited = BTreeSet::new();
+        let mut ordered = Vec::new();
+        for skill in skills {
+            self.visit(skill, &mut visited, &mut ordered)?;
+        }
+        Ok(ordered)
+    }
+
+    fn visit(
+        &self,
+        name: &SkillName,
+        visited: &mut BTreeSet<SkillName>,
+        ordered: &mut Vec<SkillName>,
+    ) -> Result<(), MissingDependency> {
+        // Marcar antes de descer também encerra dependências circulares.
+        if !visited.insert(name.clone()) {
+            return Ok(());
+        }
+        if let Some(skill) = self.skills.get(name) {
+            for dependency in &skill.manifest.dependencies {
+                if !self.skills.contains_key(dependency) {
+                    return Err(MissingDependency {
+                        skill: name.clone(),
+                        dependency: dependency.clone(),
+                    });
+                }
+                self.visit(dependency, visited, ordered)?;
+            }
+        }
+        ordered.push(name.clone());
+        Ok(())
+    }
 }
 
 #[cfg(test)]

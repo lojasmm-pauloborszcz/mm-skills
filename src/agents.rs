@@ -3,6 +3,7 @@
 use std::ffi::OsStr;
 use std::fmt;
 use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use serde::{Deserialize, Serialize};
 
@@ -153,8 +154,35 @@ pub fn detect(home: &Path, path: Option<&OsStr>) -> Vec<Tool> {
 /// Procura um comando do próprio sistema. No WSL, o PATH inclui programas do Windows,
 /// que usam outra home e não leem as skills instaladas aqui.
 pub fn has_command(command: &str, path: Option<&OsStr>) -> bool {
-    which::which_in_all(command, path, "")
-        .is_ok_and(|mut found| found.any(|p| cfg!(windows) || !is_windows_mount(&p)))
+    which::which_in_all(command, path, "").is_ok_and(|mut found| {
+        found.any(|program| {
+            if cfg!(windows) {
+                !is_python_placeholder(&program)
+            } else {
+                !is_windows_mount(&program)
+            }
+        })
+    })
+}
+
+/// O Windows traz um `python` em `WindowsApps` que só abre a loja. Ele tem a mesma
+/// aparência do Python instalado pela loja, então a diferença é responder ou não.
+fn is_python_placeholder(program: &Path) -> bool {
+    let is_python = program
+        .file_stem()
+        .is_some_and(|name| name.to_string_lossy().starts_with("python"));
+    let is_alias = program
+        .components()
+        .any(|part| part.as_os_str().eq_ignore_ascii_case("WindowsApps"));
+    is_python
+        && is_alias
+        && !Command::new(program)
+            .arg("--version")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
 }
 
 fn is_windows_mount(path: &Path) -> bool {

@@ -4,5 +4,8 @@
 pub mod agents;
 pub mod catalog;
 pub mod hash;
+pub mod install;
 pub mod paths;
+pub mod requirements;
 pub mod state;
+pub mod status;
