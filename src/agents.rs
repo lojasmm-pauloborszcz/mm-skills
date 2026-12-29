@@ -32,10 +32,12 @@ impl Tool {
     pub fn destination(self) -> Destination {
         match self {
             Self::ClaudeCode => Destination::ClaudeCode,
-            Self::Antigravity => Destination::Antigravity,
-            Self::Codex | Self::Cursor | Self::GeminiCli | Self::Copilot | Self::OpenCode => {
-                Destination::Shared
-            }
+            Self::Codex
+            | Self::Cursor
+            | Self::Antigravity
+            | Self::GeminiCli
+            | Self::Copilot
+            | Self::OpenCode => Destination::Shared,
         }
     }
 
@@ -94,34 +96,37 @@ impl fmt::Display for Tool {
 pub enum Destination {
     Shared,
     ClaudeCode,
-    Antigravity,
 }
 
 impl Destination {
-    pub const ALL: [Self; 3] = [Self::Shared, Self::ClaudeCode, Self::Antigravity];
+    pub const ALL: [Self; 2] = [Self::Shared, Self::ClaudeCode];
 
-    /// Pasta de skills no escopo, ou `None` se o destino não existir nele.
-    /// Em projetos, o Antigravity usa a pasta compartilhada.
-    pub fn skills_dir(self, home: &Path, scope: &Scope) -> Option<PathBuf> {
-        let relative = match (self, scope) {
-            (Self::Shared, _) => ".agents/skills",
-            (Self::ClaudeCode, _) => ".claude/skills",
-            (Self::Antigravity, Scope::Global) => ".gemini/config/skills",
-            (Self::Antigravity, Scope::Project(_)) => return None,
-        };
-        Some(match scope {
-            Scope::Global => home.join(relative),
-            Scope::Project(root) => root.join(relative),
-        })
+    /// Caminho relativo à home ou à raiz do projeto.
+    pub fn relative_dir(self) -> &'static str {
+        match self {
+            Self::Shared => ".agents/skills",
+            Self::ClaudeCode => ".claude/skills",
+        }
+    }
+
+    pub fn skills_dir(self, home: &Path, scope: &Scope) -> PathBuf {
+        match scope {
+            Scope::Global => home,
+            Scope::Project(root) => root,
+        }
+        .join(self.relative_dir())
     }
 }
+
+/// Pastas globais próprias de ferramentas que hoje leem a compartilhada. No Codex, uma
+/// cópia aqui aparece em dobro. No Antigravity, ela esconde a compartilhada.
+pub const LEGACY_DIRS: [&str; 2] = [".codex/skills", ".gemini/config/skills"];
 
 impl fmt::Display for Destination {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Shared => "Compartilhada",
             Self::ClaudeCode => "Claude Code",
-            Self::Antigravity => "Antigravity",
         })
     }
 }
@@ -234,17 +239,15 @@ mod tests {
     }
 
     #[test]
-    fn antigravity_uses_the_shared_folder_in_projects() {
+    fn skills_dir_follows_the_scope() {
         let home = Path::new("casa");
-        let project = Scope::Project("proj".into());
         assert_eq!(
-            Destination::Antigravity.skills_dir(home, &Scope::Global),
-            Some(home.join(".gemini/config/skills"))
+            Destination::ClaudeCode.skills_dir(home, &Scope::Global),
+            home.join(".claude/skills")
         );
-        assert_eq!(Destination::Antigravity.skills_dir(home, &project), None);
         assert_eq!(
-            Destination::Shared.skills_dir(home, &project),
-            Some(Path::new("proj").join(".agents/skills"))
+            Destination::Shared.skills_dir(home, &Scope::Project("proj".into())),
+            Path::new("proj").join(".agents/skills")
         );
     }
 }

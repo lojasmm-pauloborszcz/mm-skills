@@ -16,9 +16,7 @@ fn main() -> anyhow::Result<()> {
 
     println!("Destinos globais");
     for destination in Destination::ALL {
-        let Some(dir) = destination.skills_dir(&paths.home, &Scope::Global) else {
-            continue;
-        };
+        let dir = destination.skills_dir(&paths.home, &Scope::Global);
         let names: Vec<_> = tools
             .iter()
             .filter(|tool| tool.destination() == destination)
@@ -43,9 +41,7 @@ fn main() -> anyhow::Result<()> {
     for (name, skill) in &catalog.skills {
         println!("  {name} ({} arquivos)", skill.files.len());
         for destination in Destination::ALL {
-            let Some(dir) = destination.skills_dir(&paths.home, &Scope::Global) else {
-                continue;
-            };
+            let dir = destination.skills_dir(&paths.home, &Scope::Global);
             let installed = dir.join(name.as_str());
             if installed.is_dir() {
                 let same = ContentHash::of_dir(&installed)? == skill.hash;
