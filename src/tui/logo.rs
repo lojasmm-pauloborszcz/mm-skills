@@ -1,4 +1,4 @@
-//! Logotipo da mm.tech seguido de "- CLI". Usa a imagem original nos terminais que
+//! Logotipo da mm.tech seguido de "CLI". Usa a imagem original nos terminais que
 //! mostram imagens e blocos nos demais.
 
 use std::env;
@@ -42,7 +42,7 @@ const DOT: Color = Color::Rgb(242, 44, 54);
 const GAP: &str = "  ";
 
 /// Fica centralizado na altura das letras do logotipo, com tom e linha.
-const SUFFIX: [(usize, u8, &str); 2] = [(3, 248, "▄▄  █▀▀ █   █"), (4, 243, "    █▄▄ █▄▄ █")];
+const SUFFIX: [(usize, u8, &str); 2] = [(3, 248, "█▀▀ █   █"), (4, 243, "█▄▄ █▄▄ █")];
 
 #[derive(Default)]
 pub(super) struct Logo {
