@@ -31,8 +31,7 @@ pub enum UiError {
 pub trait Ui {
     fn intro(&mut self) -> Result<(), UiError>;
 
-    /// Antes da primeira pergunta, o texto entra no cabeçalho e fica visível até o fim.
-    /// Depois dela, acompanha só a pergunta seguinte ou o resultado.
+    /// Mostra o texto junto da próxima pergunta ou do resultado. Depois, ele some.
     fn say(&mut self, mark: Mark, title: &str, details: &[String]) -> Result<(), UiError>;
 
     /// Devolve a posição da opção escolhida.

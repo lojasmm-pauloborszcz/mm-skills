@@ -17,9 +17,9 @@ struct Message {
 
 #[derive(Debug, Default)]
 pub(super) struct Layout {
-    /// Fica visível em todas as perguntas.
-    header: Vec<Message>,
-    /// Acompanha só a próxima pergunta.
+    /// O que foi apurado antes da primeira pergunta. É omitido se faltar espaço.
+    info: Vec<Message>,
+    /// Avisos e resumos ligados à próxima pergunta.
     notes: Vec<Message>,
     asked: bool,
 }
@@ -34,28 +34,29 @@ impl Layout {
         if self.asked {
             self.notes.push(message);
         } else {
-            self.header.push(message);
+            self.info.push(message);
         }
     }
 
-    /// Descarta os avisos da pergunta que acabou de ser respondida.
+    /// Limpa a tela para o próximo passo. Só o logotipo e o nome do app permanecem.
     pub(super) fn answered(&mut self) {
         self.asked = true;
+        self.info.clear();
         self.notes.clear();
     }
 
-    /// Cabeçalho completo e avisos, sem limite de altura.
+    /// Cabeçalho e mensagens, sem limite de altura.
     pub(super) fn full(&self, width: u16) -> Vec<Line<'static>> {
         let mut lines = logo_lines(width);
         lines.extend(badge());
-        lines.extend(message_lines(&self.header, width));
+        lines.extend(message_lines(&self.info, width));
         lines.extend(message_lines(&self.notes, width));
         lines
     }
 
     /// Linhas acima de um conteúdo que ocupa `needed` linhas. Se faltar espaço, saem
-    /// primeiro as informações do cabeçalho, depois o logotipo e, por fim, o excesso
-    /// dos avisos.
+    /// primeiro as informações iniciais, depois o logotipo e, por fim, o excesso dos
+    /// avisos.
     pub(super) fn above(&self, width: u16, height: u16, needed: usize) -> Vec<Line<'static>> {
         let room = usize::from(height).saturating_sub(needed.min(COMFORTABLE));
         let full = self.full(width);
@@ -147,8 +148,6 @@ mod tests {
 
     fn layout(notes: usize) -> Layout {
         let mut layout = Layout::default();
-        layout.say(Mark::Done, "Catálogo", &["ferramentas".into()]);
-        layout.say(Mark::Done, "Sistema", &[]);
         layout.answered();
         let details: Vec<_> = (0..notes).map(|i| format!("linha {i}")).collect();
         layout.say(Mark::Info, "Resumo", &details);
@@ -156,21 +155,31 @@ mod tests {
     }
 
     #[test]
-    fn answering_keeps_the_header_and_drops_the_notes() {
-        let mut layout = layout(1);
-        assert!(text(&layout.above(80, 60, 6)).contains("linha 0"));
+    fn answering_leaves_only_the_logo_and_the_name() {
+        let mut layout = Layout::default();
+        layout.say(Mark::Done, "Catálogo", &[]);
+        assert!(text(&layout.above(80, 60, 6)).contains("Catálogo"));
         layout.answered();
-        let shown = text(&layout.above(80, 60, 6));
-        assert!(shown.contains("██") && shown.contains("Catálogo"));
-        assert!(!shown.contains("Resumo"));
+        let clean = text(&layout.above(80, 60, 6));
+        assert!(clean.contains("██") && clean.contains("mm-skills"));
+        assert!(!clean.contains("Catálogo"));
+        layout.say(Mark::Info, "Resumo", &[]);
+        assert!(text(&layout.above(80, 60, 6)).contains("Resumo"));
+        layout.answered();
+        assert_eq!(text(&layout.above(80, 60, 6)), clean);
     }
 
     #[test]
-    fn shrinks_the_header_before_the_notes() {
-        let layout = layout(2);
-        let shown = text(&layout.above(80, 22, 6));
+    fn drops_the_first_messages_before_the_logo() {
+        let mut layout = Layout::default();
+        layout.say(Mark::Done, "Catálogo", &vec!["x".into(); 10]);
+        let shown = text(&layout.above(80, 24, 6));
         assert!(shown.contains("██") && !shown.contains("Catálogo"));
-        let shown = text(&layout.above(80, 14, 6));
+    }
+
+    #[test]
+    fn drops_the_logo_before_the_notes() {
+        let shown = text(&layout(2).above(80, 14, 6));
         assert!(!shown.contains("██") && shown.contains("mm-skills"));
         assert!(shown.contains("linha 1"));
     }
