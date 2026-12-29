@@ -1,5 +1,6 @@
-//! Interface em passos, desenhada na sequência do terminal, sem tela cheia.
+//! Interface em passos. Cada pergunta ocupa a tela sozinha, abaixo do cabeçalho.
 
+mod layout;
 mod logo;
 mod prompt;
 mod screen;
@@ -30,6 +31,8 @@ pub enum UiError {
 pub trait Ui {
     fn intro(&mut self) -> Result<(), UiError>;
 
+    /// Antes da primeira pergunta, o texto entra no cabeçalho e fica visível até o fim.
+    /// Depois dela, acompanha só a pergunta seguinte ou o resultado.
     fn say(&mut self, mark: Mark, title: &str, details: &[String]) -> Result<(), UiError>;
 
     /// Devolve a posição da opção escolhida.
@@ -46,5 +49,6 @@ pub trait Ui {
         work: &mut (dyn FnMut() + Send),
     ) -> Result<(), UiError>;
 
+    /// Encerra a tela e deixa o cabeçalho e o resultado no histórico do terminal.
     fn outro(&mut self, text: &str) -> Result<(), UiError>;
 }

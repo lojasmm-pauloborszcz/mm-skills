@@ -8,3 +8,4 @@ pub(super) const RED: Style = Style::new().fg(Color::Red);
 pub(super) const BOLD: Style = Style::new().add_modifier(Modifier::BOLD);
 pub(super) const UNDERLINED: Style = Style::new().add_modifier(Modifier::UNDERLINED);
 pub(super) const BADGE: Style = Style::new().fg(Color::Black).bg(Color::Cyan);
+pub(super) const MAGENTA: Style = Style::new().fg(Color::Magenta);

@@ -60,14 +60,9 @@ pub(super) trait Prompt {
 
     /// Linhas em até `height`, com o trilho à esquerda.
     fn lines(&self, width: u16, height: u16) -> Vec<Line<'static>>;
-
-    fn question(&self) -> &str;
-
-    /// Resumo da resposta, que fica no histórico do terminal.
-    fn summary(&self, answer: &Self::Answer) -> String;
 }
 
-fn is_cancel(key: KeyEvent) -> bool {
+pub(super) fn is_cancel(key: KeyEvent) -> bool {
     key.code == KeyCode::Esc
         || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
 }
@@ -228,14 +223,6 @@ impl Prompt for Select {
         lines.extend(list_lines(&rows, self.cursor, room));
         lines.push(Line::styled("└", DIM));
         lines
-    }
-
-    fn question(&self) -> &str {
-        &self.question
-    }
-
-    fn summary(&self, answer: &usize) -> String {
-        self.choices[*answer].label.clone()
     }
 }
 
@@ -431,14 +418,6 @@ impl Prompt for MultiSelectState {
         }
         lines.extend(bottom);
         lines
-    }
-
-    fn question(&self) -> &str {
-        &self.prompt.question
-    }
-
-    fn summary(&self, _: &Vec<usize>) -> String {
-        self.selected_names(usize::MAX)
     }
 }
 

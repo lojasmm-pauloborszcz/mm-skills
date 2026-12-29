@@ -556,7 +556,9 @@ impl Session<'_> {
         let (done, failed): (Vec<_>, Vec<_>) = outcomes.iter().partition(|o| o.result.is_ok());
         if !done.is_empty() {
             let title = count(done.len(), "alteração concluída", "alterações concluídas");
-            ui.say(Mark::Done, &title, &backups(&done))?;
+            let mut details: Vec<_> = done.iter().map(|o| describe(&o.operation)).collect();
+            details.extend(backups(&done));
+            ui.say(Mark::Done, &title, &details)?;
         }
         if !failed.is_empty() {
             let details: Vec<_> = failed
