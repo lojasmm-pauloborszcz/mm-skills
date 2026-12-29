@@ -1,4 +1,4 @@
-//! Logotipo da mm.tech seguido de "SKILLS". Usa a imagem original nos terminais que
+//! Logotipo da mm.tech seguido de "- CLI". Usa a imagem original nos terminais que
 //! mostram imagens e blocos nos demais.
 
 use std::env;
@@ -39,11 +39,10 @@ const STYLES: [&str; SIZE.height as usize] = [
 ];
 
 const DOT: Color = Color::Rgb(242, 44, 54);
-const GAP: &str = "   ";
+const GAP: &str = "  ";
 
 /// Fica centralizado na altura das letras do logotipo, com tom e linha.
-const SKILLS: [(usize, u8, &str); 2] =
-    [(3, 248, "█▀ █▄▀ █ █  █  █▀"), (4, 243, "▄█ █▀▄ █ █▄ █▄ ▄█")];
+const SUFFIX: [(usize, u8, &str); 2] = [(3, 248, "▄▄  █▀▀ █   █"), (4, 243, "    █▄▄ █▄▄ █")];
 
 #[derive(Default)]
 pub(super) struct Logo {
@@ -77,7 +76,7 @@ impl Logo {
         } else {
             BLOCKS.iter().zip(STYLES).map(blocks).collect()
         };
-        for (row, shade, text) in SKILLS {
+        for (row, shade, text) in SUFFIX {
             lines[row].push_span(GAP);
             lines[row].push_span(Span::styled(text, Color::Indexed(shade)));
         }
