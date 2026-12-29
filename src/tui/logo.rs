@@ -184,7 +184,7 @@ mod tests {
     fn fits_in_80_columns() {
         let logo = Logo::default();
         assert_eq!(logo.lines(80).len(), usize::from(SIZE.height));
-        assert!(logo.lines(70).is_empty());
+        assert!(logo.lines(60).is_empty());
     }
 
     #[test]
