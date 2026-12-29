@@ -16,6 +16,7 @@ use ratatui::style::{Color, Modifier};
 use ratatui::text::{Line, Span, Text};
 
 use super::layout::Layout;
+use super::logo::Logo;
 use super::prompt::{MultiSelectState, Prompt, Reply, is_cancel};
 use super::style::{BOLD, DIM, MAGENTA};
 use super::{Mark, MultiSelect, Select, Ui, UiError};
@@ -30,6 +31,8 @@ const INTERRUPTED: i32 = 130;
 pub struct Screen {
     terminal: Option<DefaultTerminal>,
     layout: Layout,
+    /// A imagem do logotipo está na tela.
+    picture: bool,
 }
 
 impl Drop for Screen {
@@ -56,13 +59,23 @@ impl Screen {
             return Ok(());
         };
         let layout = &self.layout;
+        let size = terminal.size()?;
+        let needed = content(size.width, u16::MAX).len();
+        let above = layout.above(size.width, size.height, needed);
+        let picture = above.logo && layout.logo.has_picture();
+        // O Ratatui não apaga imagens ao trocar o texto que as cobria.
+        if self.picture && !picture {
+            terminal.clear()?;
+        }
+        self.picture = picture;
+        let mut lines = above.lines;
+        let used = u16::try_from(lines.len()).unwrap_or(size.height);
+        lines.extend(content(size.width, size.height.saturating_sub(used)));
         terminal.draw(|frame| {
-            let area = frame.area();
-            let needed = content(area.width, u16::MAX).len();
-            let mut lines = layout.above(area.width, area.height, needed);
-            let used = u16::try_from(lines.len()).unwrap_or(area.height);
-            lines.extend(content(area.width, area.height.saturating_sub(used)));
-            frame.render_widget(Text::from(lines), area);
+            frame.render_widget(Text::from(lines), frame.area());
+            if picture {
+                layout.logo.render_picture(frame);
+            }
         })?;
         Ok(())
     }
@@ -88,7 +101,7 @@ impl Screen {
         self.close();
         let width = terminal::size().map_or(80, |(width, _)| width);
         let mut lines = vec![Line::default()];
-        lines.extend(self.layout.full(width));
+        lines.extend(self.layout.summary(width));
         lines.push(Line::from(vec![
             Span::styled("└  ", DIM),
             Span::styled(text.to_owned(), BOLD),
@@ -109,6 +122,7 @@ fn pressed(event: &Event) -> Option<KeyEvent> {
 impl Ui for Screen {
     fn intro(&mut self) -> Result<(), UiError> {
         self.terminal = Some(ratatui::try_init()?);
+        self.layout.logo = Logo::detect();
         Ok(self.draw(|_, _| Vec::new())?)
     }
 

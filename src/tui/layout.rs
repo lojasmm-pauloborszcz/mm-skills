@@ -2,8 +2,9 @@
 
 use ratatui::text::{Line, Span};
 
+use super::Mark;
+use super::logo::Logo;
 use super::style::{BADGE, CYAN, DIM, GREEN, RED, YELLOW};
-use super::{Mark, logo};
 
 /// Espaço reservado à pergunta antes de reduzir o cabeçalho.
 const COMFORTABLE: usize = 14;
@@ -15,8 +16,9 @@ struct Message {
     details: Vec<String>,
 }
 
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub(super) struct Layout {
+    pub(super) logo: Logo,
     /// Avisos e resumos ligados à próxima pergunta.
     notes: Vec<Message>,
 }
@@ -35,48 +37,53 @@ impl Layout {
         self.notes.clear();
     }
 
-    /// Cabeçalho e mensagens, sem limite de altura.
-    pub(super) fn full(&self, width: u16) -> Vec<Line<'static>> {
-        let mut lines = logo_lines(width);
-        lines.extend(badge());
+    /// Nome do app e mensagens, sem limite de altura.
+    pub(super) fn summary(&self, width: u16) -> Vec<Line<'static>> {
+        let mut lines = badge();
         lines.extend(message_lines(&self.notes, width));
         lines
     }
 
     /// Linhas acima de um conteúdo que ocupa `needed` linhas. Se faltar espaço, sai
     /// primeiro o logotipo e depois o excesso dos avisos.
-    pub(super) fn above(&self, width: u16, height: u16, needed: usize) -> Vec<Line<'static>> {
+    pub(super) fn above(&self, width: u16, height: u16, needed: usize) -> Above {
         let room = usize::from(height).saturating_sub(needed.min(COMFORTABLE));
-        let full = self.full(width);
-        if full.len() <= room {
-            return full;
+        let summary = self.summary(width);
+        let mut lines = self.logo.lines(width);
+        if !lines.is_empty() && lines.len() + 1 + summary.len() <= room {
+            lines.push(Line::default());
+            lines.extend(summary);
+            return Above { lines, logo: true };
+        }
+        if summary.len() <= room {
+            return Above {
+                lines: summary,
+                logo: false,
+            };
         }
         let notes = message_lines(&self.notes, width);
         let mut top = badge();
         let left = room.saturating_sub(top.len());
-        if notes.len() <= left {
-            top.extend(notes);
-        } else {
-            let kept = left.saturating_sub(2);
-            let hidden = notes.len() - kept;
-            top.extend(notes.into_iter().take(kept));
-            let more = format!("… mais {hidden} linhas. Aumente a janela para ver tudo");
-            top.push(Line::from(vec![
-                Span::styled("│  ", DIM),
-                Span::styled(more, YELLOW),
-            ]));
-            top.push(Line::styled("│", DIM));
+        let kept = left.saturating_sub(2);
+        let hidden = notes.len() - kept;
+        top.extend(notes.into_iter().take(kept));
+        let more = format!("… mais {hidden} linhas. Aumente a janela para ver tudo");
+        top.push(Line::from(vec![
+            Span::styled("│  ", DIM),
+            Span::styled(more, YELLOW),
+        ]));
+        top.push(Line::styled("│", DIM));
+        Above {
+            lines: top,
+            logo: false,
         }
-        top
     }
 }
 
-fn logo_lines(width: u16) -> Vec<Line<'static>> {
-    let mut lines = logo::lines(width);
-    if !lines.is_empty() {
-        lines.push(Line::default());
-    }
-    lines
+pub(super) struct Above {
+    pub(super) lines: Vec<Line<'static>>,
+    /// O logotipo coube e ocupa as primeiras linhas.
+    pub(super) logo: bool,
 }
 
 fn badge() -> Vec<Line<'static>> {
@@ -141,24 +148,24 @@ mod tests {
     fn answering_leaves_only_the_logo_and_the_name() {
         let mut layout = Layout::default();
         layout.answered();
-        let clean = text(&layout.above(80, 60, 6));
+        let clean = text(&layout.above(80, 60, 6).lines);
         assert!(clean.contains("██") && clean.contains("mm-skills"));
         layout.say(Mark::Info, "Resumo", &[]);
-        assert!(text(&layout.above(80, 60, 6)).contains("Resumo"));
+        assert!(text(&layout.above(80, 60, 6).lines).contains("Resumo"));
         layout.answered();
-        assert_eq!(text(&layout.above(80, 60, 6)), clean);
+        assert_eq!(text(&layout.above(80, 60, 6).lines), clean);
     }
 
     #[test]
     fn drops_the_logo_before_the_notes() {
-        let shown = text(&layout(2).above(80, 14, 6));
+        let shown = text(&layout(2).above(80, 14, 6).lines);
         assert!(!shown.contains("██") && shown.contains("mm-skills"));
         assert!(shown.contains("linha 1"));
     }
 
     #[test]
     fn says_when_notes_were_cut() {
-        let lines = layout(40).above(80, 24, 6);
+        let lines = layout(40).above(80, 24, 6).lines;
         assert_eq!(lines.len(), 18);
         // Título, 40 linhas e separador, menos as 14 visíveis.
         assert!(text(&lines).contains("mais 28 linhas"), "{}", text(&lines));
