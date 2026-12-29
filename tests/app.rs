@@ -176,6 +176,17 @@ fn first_install_goes_straight_to_the_skills() {
 }
 
 #[test]
+fn asks_right_away_and_mentions_windows_only_at_the_end() {
+    let mut world = World::new();
+    world.write("Users/ana/.codex/config", "");
+    world.environment.windows_users = Some(world.file("Users"));
+    let log = world.finish(catalog("1"), &INSTALL_APP);
+    assert!(log.starts_with("? "), "{log}");
+    let done = log.find("alterações concluídas").unwrap();
+    assert!(log.find("Há ferramentas também no Windows").unwrap() > done);
+}
+
+#[test]
 fn updates_only_what_is_installed() {
     let world = World::new();
     world.finish(catalog("1"), &INSTALL_APP);

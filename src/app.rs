@@ -69,7 +69,13 @@ pub fn run(
     ui.intro()?;
     let catalog = load_catalog(ui, catalog_name, fetch)?;
     let tools = agents::detect(&environment.home, environment.path.as_deref());
-    show_tools(ui, &tools, environment)?;
+    if tools.is_empty() {
+        ui.say(
+            Mark::Warning,
+            "Nenhuma ferramenta de codificação encontrada neste sistema",
+            &[],
+        )?;
+    }
 
     let location = Location {
         home: environment.home.clone(),
@@ -105,14 +111,8 @@ fn load_catalog(
     name: &str,
     fetch: &(dyn Fn() -> Result<Catalog, String> + Sync),
 ) -> Result<Option<Catalog>, AppError> {
-    ui.say(Mark::Done, &format!("Catálogo: {name}"), &[])?;
-    match busy(ui, "Baixando o catálogo", false, fetch)? {
+    match busy(ui, &format!("Baixando o catálogo {name}"), false, fetch)? {
         Ok(catalog) => {
-            let title = format!(
-                "{} disponíveis",
-                count(catalog.skills.len(), "skill", "skills")
-            );
-            ui.say(Mark::Done, &title, &[])?;
             if !catalog.problems.is_empty() {
                 let details: Vec<_> = catalog
                     .problems
@@ -136,36 +136,6 @@ fn load_catalog(
             Ok(None)
         }
     }
-}
-
-fn show_tools(ui: &mut dyn Ui, tools: &[Tool], environment: &Environment) -> Result<(), UiError> {
-    if tools.is_empty() {
-        ui.say(
-            Mark::Warning,
-            "Nenhuma ferramenta de codificação encontrada neste sistema",
-            &[],
-        )?;
-    } else {
-        ui.say(
-            Mark::Done,
-            &format!(
-                "{} no sistema",
-                count(tools.len(), "ferramenta", "ferramentas")
-            ),
-            &[join(tools)],
-        )?;
-    }
-    if let Some(users) = &environment.windows_users {
-        let windows = agents::detect_windows_side(users);
-        if !windows.is_empty() {
-            ui.say(
-                Mark::Info,
-                "Há ferramentas também no Windows. Para elas, abra o mm-skills no PowerShell",
-                &[join(&windows)],
-            )?;
-        }
-    }
-    Ok(())
 }
 
 /// Só pergunta dentro de um projeto Git.
@@ -549,6 +519,22 @@ impl Session<'_> {
         Ok(answer == 0)
     }
 
+    /// No WSL, lembra que as ferramentas do Windows não foram alteradas.
+    fn mention_windows(&self, ui: &mut dyn Ui) -> Result<(), UiError> {
+        let Some(users) = &self.environment.windows_users else {
+            return Ok(());
+        };
+        let tools = agents::detect_windows_side(users);
+        if tools.is_empty() {
+            return Ok(());
+        }
+        ui.say(
+            Mark::Info,
+            "Há ferramentas também no Windows. Para elas, abra o mm-skills no PowerShell",
+            &[join(&tools)],
+        )
+    }
+
     fn apply(&self, ui: &mut dyn Ui, plan: &Plan) -> Result<bool, AppError> {
         let outcomes = busy(ui, "Aplicando", true, &|| {
             install::apply(&self.location, self.catalog.as_ref(), plan)
@@ -570,6 +556,7 @@ impl Session<'_> {
                 .collect();
             ui.say(Mark::Error, "Não foi possível concluir", &details)?;
         }
+        self.mention_windows(ui)?;
         ui.outro(if failed.is_empty() {
             "Pronto! Abra uma nova sessão da ferramenta para ver as mudanças"
         } else {
