@@ -1,12 +1,12 @@
 //! Logotipo da mm.tech seguido de "CLI". Usa a imagem original nos terminais que
-//! mostram imagens e blocos nos demais.
+//! mostram imagens e um desenho com blocos nos demais.
 
 use std::env;
 
 use image::{DynamicImage, ImageFormat, Rgba, imageops::FilterType};
 use ratatui::Frame;
 use ratatui::layout::{Rect, Size};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::{Color, Style};
 use ratatui::text::{Line, Span};
 use ratatui_image::picker::cap_parser::QueryStdioOptions;
 use ratatui_image::picker::{Capability, Picker, ProtocolType};
@@ -14,28 +14,32 @@ use ratatui_image::protocol::Protocol;
 use ratatui_image::{Image, Resize};
 
 const PNG: &[u8] = include_bytes!("../../assets/logo.png");
+/// Espaço da imagem.
 const SIZE: Size = Size::new(57, 6);
 const QUERY_TIMEOUT_MS: i32 = 1000;
 
-const BLOCKS: [&str; SIZE.height as usize] = [
-    "                              ▂                  ▐█      ",
-    " ▂▂ ▁▃▂▁ ▁▂▃▂  ▂▂ ▂▃▂  ▁▂▃▂ ▂▋█▂▂  ▂▃▄▃▁   ▂▃▃▃▁ ▐█ ▁▂▂▁ ",
-    " ▍█▇▃▀██▆▂▀▃█▙ ██▂▀▃██▆▃▀▜█▙▅▜█▅▅▗▇▀▆▇▆▜▙▗▇▀▆▆▅▜▅▐█▞▅▆▅█▙",
-    "▉█▉   ▍█▌   ██▋█▛   ▎█▘  ▊█▊ ▐█  ▍▊▅▅▅▅▅▊▎▋      ▐█    ▋█",
-    "▐█▌   ▏█▏  ▋█▋▍█▎  ▉█▉   ▐▂▌ ▐█  ▐▉    ▗▃▍▙    ▗▄▐█    ▋█",
-    "▎█▏  ▊█▊   ▍█▎██   ▐█▌   ▏▍█▊▝▂▆▅▅▞▂▆▅▆▃▘ ▀▂▅▅▆▃▘▐█    ▋█",
+/// Desenho para terminais sem imagens, com dois pontos por coluna e dois por linha. Foi
+/// ajustado à mão a essa grade, porque reduzir a imagem deixa o contorno borrado ou
+/// serrilhado. `#` é letra e `o` é o ponto vermelho.
+const PIXELS: [&str; 12] = [
+    "                                                                                                                       ###              ",
+    "                                                                                                                       ###              ",
+    "                                                                         ###                                           ###              ",
+    "                                                                         ###                                           ###              ",
+    "   #####  ########    ########      #####  ########    ########      #############     ########          ########      ###   #######    ",
+    "   #############################    #############################        ###         ###      ###      ###      ###    ######     ####  ",
+    "  #######    #######     ######    #######    #######     ######         ###       ###          ###  ###          ###  ###           ###",
+    "  #####       #####       #####    #####       #####       #####         ###       ################  ###               ###           ###",
+    " #####       #####       #####    #####       #####       #####          ###       ###               ###               ###           ###",
+    " #####       #####       #####    #####       #####       #####  oooo    ###       ###               ###          ###  ###           ###",
+    "#####       #####       #####    #####       #####       #####  oooooo   ####        ###       ###     ###      ###    ###           ###",
+    "#####       #####       #####    #####       #####       #####   oooo     ########     #########         ########      ###           ###",
 ];
 
-/// Estilo de cada célula de `BLOCKS`: `i` inverte tinta e fundo, `r` é o ponto vermelho
-/// e `R` é o ponto invertido. A inversão completa os blocos que só existem alinhados
-/// embaixo ou à esquerda.
-const STYLES: [&str; SIZE.height as usize] = [
-    "                                                         ",
-    "                             i                           ",
-    " i  i    i i     i i   i    i  ii   iii     iii     iii  ",
-    "i     i       i     i    i       i       i             i ",
-    "      i    i  i    i      i              i             i ",
-    "i    i     i             iRrr i    i   i   i   i       i ",
+/// Cada bit do índice é um quarto da célula: em cima à esquerda, em cima à direita, embaixo
+/// à esquerda e embaixo à direita.
+const QUADRANTS: [char; 16] = [
+    ' ', '▘', '▝', '▀', '▖', '▌', '▞', '▛', '▗', '▚', '▐', '▜', '▄', '▙', '▟', '█',
 ];
 
 const DOT: Color = Color::Rgb(242, 44, 54);
@@ -74,7 +78,7 @@ impl Logo {
         let mut lines: Vec<Line> = if self.picture.is_some() {
             vec![Line::raw(" ".repeat(SIZE.width.into())); SIZE.height.into()]
         } else {
-            BLOCKS.iter().zip(STYLES).map(blocks).collect()
+            PIXELS.chunks(2).map(blocks).collect()
         };
         for (row, shade, text) in SUFFIX {
             lines[row].push_span(GAP);
@@ -158,22 +162,27 @@ fn artwork(background: [u8; 3]) -> Option<DynamicImage> {
     Some(image.into())
 }
 
-fn blocks((blocks, styles): (&&'static str, &str)) -> Line<'static> {
-    blocks
-        .chars()
-        .zip(styles.chars())
-        .map(|(block, key)| Span::styled(block.to_string(), style(key)))
+/// Junta duas linhas de pontos em uma de texto. As letras usam a cor de texto do terminal,
+/// para aparecer em tema claro e escuro.
+fn blocks(rows: &[&str]) -> Line<'static> {
+    let columns = rows.first().map_or(0, |row| row.len() / 2);
+    (0..columns)
+        .map(|column| {
+            let points = rows
+                .iter()
+                .flat_map(|row| row.bytes().skip(column * 2).take(2));
+            let (mut index, mut style) = (0, Style::new());
+            for (bit, point) in points.enumerate() {
+                if point != b' ' {
+                    index |= 1 << bit;
+                }
+                if point == b'o' {
+                    style = style.fg(DOT);
+                }
+            }
+            Span::styled(QUADRANTS[index].to_string(), style)
+        })
         .collect()
-}
-
-/// As letras usam a cor de texto do terminal, para aparecer em tema claro e escuro.
-fn style(key: char) -> Style {
-    match key {
-        'i' => Style::new().add_modifier(Modifier::REVERSED),
-        'r' => Style::new().fg(DOT),
-        'R' => Style::new().fg(DOT).add_modifier(Modifier::REVERSED),
-        _ => Style::new(),
-    }
 }
 
 #[cfg(test)]
@@ -188,11 +197,21 @@ mod tests {
     }
 
     #[test]
-    fn every_block_has_a_style() {
-        for (blocks, styles) in BLOCKS.iter().zip(STYLES) {
-            assert_eq!(blocks.chars().count(), usize::from(SIZE.width));
-            assert_eq!(styles.chars().count(), usize::from(SIZE.width));
-            assert!(styles.chars().all(|key| " irR".contains(key)));
+    fn turns_points_into_blocks() {
+        let line = blocks(&["## #o ", "#   oo"]);
+        assert_eq!(line.to_string(), "▛▝▙");
+        assert_eq!(line.spans[0].style, Style::new());
+        assert_eq!(line.spans[2].style, Style::new().fg(DOT));
+    }
+
+    #[test]
+    fn drawing_is_even_and_never_mixes_colors_in_a_cell() {
+        for rows in PIXELS.chunks(2) {
+            assert!(rows.iter().all(|row| row.len() == PIXELS[0].len()));
+            for column in (0..rows[0].len()).step_by(2) {
+                let cell: String = rows.iter().map(|row| &row[column..column + 2]).collect();
+                assert!(!(cell.contains('#') && cell.contains('o')), "{cell}");
+            }
         }
     }
 
